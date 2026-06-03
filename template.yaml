@@ -1,0 +1,104 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Sistema POS Serverless — API Gateway + Lambda + DynamoDB
+
+Globals:
+  Function:
+    Runtime: java21
+    Architectures:
+      - x86_64
+    MemorySize: 512
+    Timeout: 30
+    Environment:
+      Variables:
+        PRODUCTOS_TABLE: !Ref ProductosTable
+        VENTAS_TABLE: !Ref VentasTable
+
+Resources:
+
+  # ─── API Gateway ───────────────────────────────────────────────────────────
+  PosApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      Name: pos-api
+      StageName: prod
+      Cors:
+        AllowMethods: "'GET,POST,OPTIONS'"
+        AllowHeaders: "'Content-Type'"
+        AllowOrigin: "'*'"
+
+  # ─── Lambda: GET /productos ─────────────────────────────────────────────────
+  ObtenerProductosFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: obtener-productos
+      Handler: com.pos.handlers.ObtenerProductosHandler::handleRequest
+      CodeUri: pos-backend/
+      Description: Retorna todos los productos del inventario desde DynamoDB
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref ProductosTable
+      Events:
+        GetProductos:
+          Type: Api
+          Properties:
+            RestApiId: !Ref PosApi
+            Path: /productos
+            Method: GET
+
+  # ─── Lambda: POST /ventas ───────────────────────────────────────────────────
+  CrearVentaFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: crear-venta
+      Handler: com.pos.handlers.CrearVentaHandler::handleRequest
+      CodeUri: pos-backend/
+      Description: Registra una nueva venta en DynamoDB
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref VentasTable
+      Events:
+        PostVenta:
+          Type: Api
+          Properties:
+            RestApiId: !Ref PosApi
+            Path: /ventas
+            Method: POST
+
+  # ─── DynamoDB: Tabla de Productos ──────────────────────────────────────────
+  ProductosTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: pos-productos
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+  # ─── DynamoDB: Tabla de Ventas ─────────────────────────────────────────────
+  VentasTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: pos-ventas
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+Outputs:
+  ApiUrl:
+    Description: URL base de la API desplegada
+    Value: !Sub "https://${PosApi}.execute-api.${AWS::Region}.amazonaws.com/prod"
+  ObtenerProductosFunction:
+    Description: ARN de la función Lambda ObtenerProductos
+    Value: !GetAtt ObtenerProductosFunction.Arn
+  CrearVentaFunction:
+    Description: ARN de la función Lambda CrearVenta
+    Value: !GetAtt CrearVentaFunction.Arn
