@@ -1,0 +1,69 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: POS System Backend - Microservicios y Base de Datos (DynamoDB)
+
+# Variables globales para todas las funciones Lambda
+Globals:
+  Function:
+    Environment:
+      Variables:
+        IS_LOCAL: "false"  # Cambiar a "true" para pruebas locales con DynamoDB Local
+
+Resources:
+  # 1. Tabla DynamoDB para Ventas
+  TablaVentas:
+    Type: AWS::Serverless::SimpleTable
+    Properties:
+      TableName: ventas
+      PrimaryKey:
+        Name: ventaId
+        Type: String
+
+  # 2. Tabla DynamoDB para Productos
+  TablaProductos:
+    Type: AWS::Serverless::SimpleTable
+    Properties:
+      TableName: productos
+      PrimaryKey:
+        Name: productoId
+        Type: String
+
+  # 3. Función Lambda + API Gateway para procesar las ventas
+  CrearVentaFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      # Apunta al archivo .jar compilado por Maven
+      CodeUri: ../target/pos-backend-1.0.0.jar
+      Handler: com.pos.handlers.CrearVentaHandler::handleRequest
+      Runtime: java17
+      MemorySize: 512
+      Timeout: 15
+      Policies:
+        # Permiso para guardar ventas
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TablaVentas
+        # Permiso para leer productos (validar precios)
+        - DynamoDBReadPolicy:
+            TableName: !Ref TablaProductos
+      Events:
+        ApiVenta:
+          Type: Api
+          Properties:
+            Path: /ventas
+            Method: post
+
+  # 4. Función Lambda + API Gateway para obtener productos
+  ObtenerProductosFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../target/pos-backend-1.0.0.jar
+      Handler: com.pos.handlers.ObtenerProductosHandler::handleRequest
+      Runtime: java17
+      MemorySize: 512
+      Timeout: 10
+      Events:
+        ApiProductos:
+          Type: Api
+          Properties:
+            Path: /productos
+            Method: get

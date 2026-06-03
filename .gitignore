@@ -1,0 +1,8 @@
+
+amiga-repo/
+node_modules/
+pos-backend/target/
+pos-backend/apache-maven-3.9.6/
+pos-backend/dynamodb_local_latest/
+pos-backend/shared-local-instance.db
+pos-backend/shared-local-instance.db.bak
